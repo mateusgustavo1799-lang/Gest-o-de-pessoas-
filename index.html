@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Altavista - V31.6 (Optimized)</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root { --primary: #2980b9; --success: #27ae60; --danger: #e74c3c; --dark: #2c3e50; --light: #f4f7f6; --share: #8e44ad; --pro-gold: #f1c40f; --cloud: #3498db; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--light); }
+        .screen { display: none; min-height: 100vh; flex-direction: column; align-items: center; padding: 20px; box-sizing: border-box; }
+        .active { display: flex; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); width: 100%; max-width: 400px; position: relative; }
+        input, select { width: 100%; padding: 12px; margin-top: 8px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; margin-top: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: white; }
+        .tab-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 15px; width: 100%; max-width: 400px; }
+        .tab-btn { padding: 10px 2px; background: #ddd; border-radius: 8px; border: none; font-weight: bold; color: #666; display: none; font-size: 10px; }
+        .tab-active { background: var(--primary); color: white; }
+        .galeria-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+        .cracha-mini { background: white; border: 1px solid #ddd; border-radius: 10px; padding: 8px; text-align: center; cursor: pointer;}
+        .cracha-mini img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 5px; background: #eee; }
+        #modal-view { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+        .modal-content { background: white; padding: 20px; border-radius: 15px; width: 100%; max-width: 350px; text-align: center; }
+        .cracha-card { width: 250px; border: 3px solid var(--dark); border-radius: 15px; padding: 15px; display: flex; flex-direction: column; align-items: center; background: #fff; }
+        .foto-cracha { width: 130px; height: 130px; border-radius: 10px; object-fit: cover; margin-bottom: 5px; border: 2px solid var(--primary); background: #f9f9f9; }
+        .btn-sync { background: var(--cloud); margin-bottom: 10px; width: 100%; max-width: 400px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="screen active" style="justify-content: center; background: var(--dark);">
+        <div class="card">
+            <h2 style="text-align:center;">Central de Controle de Refeição </h2>
+            <input type="text" id="loginUser" placeholder="Usuário">
+            <input type="password" id="loginPass" placeholder="Senha">
+            <button style="background: var(--primary);" onclick="autenticar()">ENTRAR</button>
+        </div>
+    </div>
+
+    <div id="screen-pro" class="screen" style="background: var(--pro-gold);">
+        <div class="card">
+            <h2>PAINEL PRO</h2>
+            <input type="text" id="driveID" placeholder="ID do Script Google Cloud">
+            <input type="text" id="driveFolder" placeholder="Nome da Pasta no Drive">
+            <hr>
+            <input type="text" id="newStaffU" placeholder="Operador">
+            <input type="password" id="newStaffP" placeholder="Senha">
+            <div style="font-size:10px; margin: 10px 0;">
+                <input type="checkbox" id="p_scan" checked> Scan | <input type="checkbox" id="p_cad" checked> Cadastro | <input type="checkbox" id="p_gal" checked> Galeria | <input type="checkbox" id="p_rep"> Relatório
+            </div>
+            <button style="background: var(--success);" onclick="salvarNovoLogin()">ADICIONAR</button>
+            <div id="listaLogins" style="margin-top:10px; max-height: 80px; overflow-y: auto;"></div>
+            <button style="background: var(--dark); margin-top:20px;" onclick="salvarConfigPro()">SALVAR E VOLTAR</button>
+        </div>
+    </div>
+
+    <div id="app-screen" class="screen">
+        <div id="userInfoBanner" style="font-size: 11px; color: #555; margin-bottom: 8px; font-weight: bold;"></div>
+        
+        <button class="btn-sync" onclick="sincronizarCloud()">☁️ SINCRONIZAR NUVEM</button>
+
+        <div class="tab-menu">
+            <button class="tab-btn" id="t1" onclick="switchTab('scanner')">SCANNER</button>
+            <button class="tab-btn" id="t2" onclick="switchTab('cadastro')">NOVO</button>
+            <button class="tab-btn" id="t3" onclick="switchTab('gestao')">GALERIA</button>
+            <button class="tab-btn" id="t4" onclick="switchTab('relatorio')">RELATÓRIO</button>
+        </div>
+
+        <div class="card">
+            <div id="tab-cadastro" style="display:none;">
+                <h3 id="titulo-cad" style="margin:0; text-align:center;">Cadastrar</h3>
+                <input type="text" id="cadNome" placeholder="Nome Completo">
+                <input type="text" id="cadEmpresa" placeholder="Empresa">
+                <input type="text" id="cadSupervisor" placeholder="Supervisor">
+                <select id="cadTipo" onchange="toggleValidade()">
+                    <option value="Efetivo">Efetivo</option>
+                    <option value="Temporário">Temporário</option>
+                </select>
+                <div id="box-validade" style="display:none;">
+                    <input type="number" id="cadDias" placeholder="Dias de validade (ex: 10)" value="10">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;">
+                    <button style="background:#8e44ad; font-size: 11px;" onclick="iniciarCamera()">CÂMERA</button>
+                    <button style="background:#34495e; font-size: 11px;" onclick="document.getElementById('input-galeria-foto').click()">GALERIA</button>
+                </div>
+                <input type="file" id="input-galeria-foto" accept="image/*" style="display:none;" onchange="uploadFotoComprimida(event)">
+                
+                <video id="v-preview" autoplay playsinline style="width:100%; display:none; margin-top:10px; border-radius:10px;"></video>
+                <button id="btn-snap" style="background: var(--success); display:none;" onclick="tirarFoto()">CAPTURAR</button>
+                
+                <button id="btn-salvar-main" style="background: var(--dark);" onclick="gerarCracha()">SALVAR</button>
+            </div>
+
+            <div id="tab-scanner" style="display:none; text-align: center;">
+                <div id="reader"></div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                    <button style="background: var(--primary);" onclick="iniciarScanner()">CÂMERA</button>
+                    <button style="background: var(--dark);" onclick="document.getElementById('qr-input-file').click()">ARQUIVO</button>
+                </div>
+                <input type="file" id="qr-input-file" accept="image/*" style="display:none;" onchange="lerQrArquivo(event)">
+                <div id="statusBox" style="display:none; padding:10px; border-radius:8px; margin-top:10px; font-weight:bold;"></div>
+            </div>
+
+            <div id="tab-gestao" style="display:none;"><div id="galeriaUsuarios" class="galeria-grid"></div></div>
+
+            <div id="tab-relatorio" style="display:none;">
+                <input type="date" id="repIn"><input type="date" id="repOut">
+                <button style="background: var(--report);" onclick="exportarRelatorio()">EXPORTAR ACESSOS</button>
+            </div>
+        </div>
+        <button onclick="location.reload()" style="background:none; border:none; color:gray; margin-top:20px;">SAIR</button>
+    </div>
+
+    <div id="modal-view">
+        <div class="modal-content">
+            <div id="area-cracha-modal" style="display: flex; justify-content: center;">
+                <div class="cracha-card">
+                    <img id="m-foto" class="foto-cracha" src="">
+                    <b id="m-nome"></b>
+                    <span id="m-empresa"></span>
+                    <span id="m-validade" style="font-size: 10px; color: red; font-weight: bold; margin-top: 5px;"></span>
+                    <div id="m-qr" style="margin-top:5px;"></div>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top:15px;">
+                <button style="background: var(--success); font-size:11px;" onclick="baixarCrachaModal()">BAIXAR</button>
+                <button style="background: var(--share); font-size:11px;" onclick="compartilharCrachaModal()">ENVIAR</button>
+                <button style="background: var(--primary); font-size:11px;" id="btn-edit-m">EDITAR</button>
+                <button style="background: var(--danger); font-size:11px;" id="btn-del-m">EXCLUIR</button>
+            </div>
+            <button style="background: #999; margin-top:10px;" onclick="document.getElementById('modal-view').style.display='none'">FECHAR</button>
+        </div>
+    </div>
+
+    <script>
+        let loginsStaff = JSON.parse(localStorage.getItem('loginsStaff')) || [];
+        let db_usuarios = JSON.parse(localStorage.getItem('db_usuarios')) || [];
+        let logs_acesso = JSON.parse(localStorage.getItem('logs_acesso')) || [];
+        let currentUser = null, fotoData = null, stream = null, editandoID = null;
+
+        function autenticar() { 
+            const u = document.getElementById('loginUser').value.trim(), p = document.getElementById('loginPass').value.trim(); 
+            if(u === "pro" && p === "pro123") { 
+                document.getElementById('login-screen').classList.remove('active'); 
+                document.getElementById('screen-pro').classList.add('active'); 
+                document.getElementById('driveID').value = localStorage.getItem('driveID') || "";
+                document.getElementById('driveFolder').value = localStorage.getItem('driveFolder') || "";
+                renderLogins(); return; 
+            } 
+            const staff = loginsStaff.find(x => x.u === u && x.p === p); 
+            if(staff) { 
+                currentUser = staff; 
+                document.getElementById('login-screen').classList.remove('active'); 
+                document.getElementById('app-screen').classList.add('active'); 
+                document.getElementById('userInfoBanner').innerText = "OP: " + staff.u; 
+                configurarInterface(staff); 
+            } else alert("Erro!"); 
+        }
+
+        function configurarInterface(user) { 
+            if(user.p_scan) document.getElementById('t1').style.display = 'block'; 
+            if(user.p_cad) document.getElementById('t2').style.display = 'block'; 
+            if(user.p_gal) document.getElementById('t3').style.display = 'block'; 
+            if(user.p_rep) document.getElementById('t4').style.display = 'block'; 
+            switchTab(user.p_scan ? 'scanner' : 'cadastro'); renderGaleria(); 
+        }
+
+        function toggleValidade() { document.getElementById('box-validade').style.display = document.getElementById('cadTipo').value === 'Temporário' ? 'block' : 'none'; }
+
+        // COMPRESSOR DE IMAGENS (NOVIDADE V31.6)
+        function uploadFotoComprimida(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const size = 400; // Máximo de 400px para portabilidade
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, size, size);
+                    fotoData = canvas.toDataURL('image/jpeg', 0.7); // Salva como JPEG leve
+                    alert("✅ Foto da galeria comprimida com sucesso!");
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function sincronizarCloud() {
+            const driveID = localStorage.getItem('driveID');
+            const folder = localStorage.getItem('driveFolder');
+            if(!driveID) return alert("Configure o ID do Script no Painel Pro!");
+            const btn = document.querySelector('.btn-sync');
+            btn.innerText = "⏳ SINCRONIZANDO...";
+            try {
+                await fetch(`https://script.google.com/macros/s/${driveID}/exec`, {
+                    method: 'POST', mode: 'no-cors',
+                    body: JSON.stringify({ 
+                        operador: currentUser.u, 
+                        folderName: folder, 
+                        usuarios: db_usuarios, 
+                        acessos: logs_acesso 
+                    })
+                });
+                alert("✅ Sincronizado com o Google Drive!");
+            } catch (e) { alert("❌ Erro na conexão."); }
+            finally { btn.innerText = "☁️ SINCRONIZAR NUVEM"; }
+        }
+
+        function gerarCracha() { 
+            const nome = document.getElementById('cadNome').value.trim(), empresa = document.getElementById('cadEmpresa').value.trim(); 
+            if(!nome || !empresa) return alert("Nome e Empresa são obrigatórios!"); 
+            const duplicado = db_usuarios.find(u => u.nome.toLowerCase() === nome.toLowerCase() && u.id !== editandoID); 
+            if(duplicado) return alert("Usuário já existe!"); 
+            let valStr = ""; 
+            if(document.getElementById('cadTipo').value === "Temporário") { 
+                let dias = parseInt(document.getElementById('cadDias').value) || 10; 
+                let dataV = new Date(); dataV.setDate(dataV.getDate() + dias); 
+                valStr = dataV.toLocaleDateString(); 
+            } 
+            const novo = { id: editandoID || Date.now(), nome, empresa, supervisor: document.getElementById('cadSupervisor').value, tipo: document.getElementById('cadTipo').value, foto: fotoData || "", validade: valStr, criadoEm: new Date().toLocaleDateString() }; 
+            if(editandoID) db_usuarios[db_usuarios.findIndex(u => u.id === editandoID)] = novo; 
+            else db_usuarios.push(novo); 
+            localStorage.setItem('db_usuarios', JSON.stringify(db_usuarios)); 
+            alert("Salvo!"); limparCampos(); renderGaleria(); 
+        }
+
+        function limparCampos() { document.getElementById('cadNome').value = ""; document.getElementById('cadEmpresa').value = ""; fotoData = null; editandoID = null; document.getElementById('btn-salvar-main').innerText = "SALVAR"; toggleValidade(); }
+
+        function renderGaleria() { 
+            const div = document.getElementById('galeriaUsuarios'); div.innerHTML = ""; 
+            db_usuarios.forEach(u => { 
+                const item = document.createElement('div'); item.className = 'cracha-mini'; 
+                item.innerHTML = `<img src="${u.foto || ''}"><br><small>${u.nome}</small>`; 
+                item.onclick = () => { 
+                    const mod = document.getElementById('modal-view'); 
+                    document.getElementById('m-nome').innerText = u.nome; 
+                    document.getElementById('m-empresa').innerText = u.empresa; 
+                    document.getElementById('m-foto').src = u.foto || ""; 
+                    document.getElementById('m-validade').innerText = u.validade ? "VÁLIDO ATÉ: " + u.validade : ""; 
+                    document.getElementById('m-qr').innerHTML = ""; 
+                    new QRCode(document.getElementById('m-qr'), { text: u.nome, width: 90, height: 90 }); 
+                    document.getElementById('btn-del-m').onclick = () => { if(confirm("Excluir?")) { db_usuarios = db_usuarios.filter(x => x.id !== u.id); localStorage.setItem('db_usuarios', JSON.stringify(db_usuarios)); renderGaleria(); mod.style.display='none'; }}; 
+                    document.getElementById('btn-edit-m').onclick = () => { switchTab('cadastro'); document.getElementById('cadNome').value = u.nome; document.getElementById('cadEmpresa').value = u.empresa; editandoID = u.id; mod.style.display='none'; }; 
+                    mod.style.display = 'flex'; 
+                }; div.appendChild(item); 
+            }); 
+        }
+
+        function switchTab(t) { 
+            document.querySelectorAll('[id^="tab-"]').forEach(d => d.style.display = 'none'); 
+            document.getElementById('tab-' + t).style.display = 'block'; 
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active')); 
+            const map = {scanner:'t1', cadastro:'t2', gestao:'t3', relatorio:'t4'}; 
+            document.getElementById(map[t]).classList.add('tab-active'); 
+        }
+
+        function salvarConfigPro() {
+            localStorage.setItem('driveID', document.getElementById('driveID').value);
+            localStorage.setItem('driveFolder', document.getElementById('driveFolder').value);
+            location.reload();
+        }
+
+        async function iniciarCamera() { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }); document.getElementById('v-preview').srcObject = stream; document.getElementById('v-preview').style.display = "block"; document.getElementById('btn-snap').style.display = "block"; }
+        function tirarFoto() { const cv = document.createElement('canvas'); cv.width = 400; cv.height = 400; cv.getContext('2d').drawImage(document.getElementById('v-preview'), 0, 0, 400, 400); fotoData = cv.toDataURL('image/jpeg', 0.7); document.getElementById('v-preview').style.display = "none"; document.getElementById('btn-snap').style.display = "none"; stream.getTracks().forEach(t => t.stop()); }
+        
+        function iniciarScanner() { 
+            const sc = new Html5Qrcode("reader"); 
+            sc.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (txt) => { processarLeitura(txt); sc.stop(); }); 
+        }
+        
+        function lerQrArquivo(e) {
+            const sc = new Html5Qrcode("reader");
+            sc.scanFile(e.target.files[0], true).then(txt => processarLeitura(txt)).catch(err => alert("QR Code não detectado na imagem."));
+        }
+
+        function processarLeitura(txt) {
+            const u = db_usuarios.find(x => x.nome === txt); 
+            const s = document.getElementById('statusBox'); s.style.display = "block"; 
+            if(u) { 
+                s.innerHTML = "✅ LIBERADO: " + u.nome; s.style.background = "#d4edda"; 
+                logs_acesso.push({nome: u.nome, data: new Date().toLocaleDateString(), hora: new Date().toLocaleTimeString()});
+                localStorage.setItem('logs_acesso', JSON.stringify(logs_acesso));
+            } else { s.innerHTML = "❌ BLOQUEADO / NÃO ENCONTRADO"; s.style.background = "#f8d7da"; }
+        }
+
+        function salvarNovoLogin() { const u = document.getElementById('newStaffU').value, p = document.getElementById('newStaffP').value; loginsStaff.push({ u, p, p_scan: document.getElementById('p_scan').checked, p_cad: document.getElementById('p_cad').checked, p_gal: document.getElementById('p_gal').checked, p_rep: document.getElementById('p_rep').checked }); localStorage.setItem('loginsStaff', JSON.stringify(loginsStaff)); renderLogins(); }
+        function renderLogins() { const l = document.getElementById('listaLogins'); l.innerHTML = ""; loginsStaff.forEach((x, i) => { l.innerHTML += `<div style="font-size:11px;">${x.u} <button onclick="loginsStaff.splice(${i},1); localStorage.setItem('loginsStaff', JSON.stringify(loginsStaff)); renderLogins();">X</button></div>`; }); }
+        async function baixarCrachaModal() { const cv = await html2canvas(document.getElementById('area-cracha-modal')); const a = document.createElement('a'); a.href = cv.toDataURL(); a.download = "cracha.png"; a.click(); }
+        async function compartilharCrachaModal() { const cv = await html2canvas(document.getElementById('area-cracha-modal')); cv.toBlob(async (blob) => { const file = new File([blob], "cracha.png", {type:"image/png"}); if(navigator.share) await navigator.share({files:[file]}); }); }
+    </script>
+</body>
+</html>
+ 
